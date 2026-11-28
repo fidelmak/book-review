@@ -2,6 +2,11 @@
 
 use Illuminate\Support\Facades\Route;
 
+use App\Http\Controllers\BookController;
+
 Route::get('/', function () {
-    return view('welcome');
+    return redirect()->route('books.index'); //view('welcome');
 });
+
+
+Route::resource('books', BookController::class);
