@@ -29,7 +29,7 @@ class BookController extends Controller
             'highest_rated_last_month' => $books->HighestRatedLastMonth(),
             'highest_rated_last_6months' => $books->HighestRatedLast6Months(),
 
-            default => $books->latest()
+            default => $books->latest()->withAverageRatings()->withReviewsCount()
 
 
 
@@ -41,7 +41,7 @@ class BookController extends Controller
         // $books = cache()->remember($cacheKey, 3600, fn() => $books->get());
         // return view('books.index', ['books' => $books]);
 
-        $cacheKey = 'books:v2:' . $filter . ':' . ($title ?? '');
+        $cacheKey = 'books:v3:' . $filter . ':' . ($title ?? '');
 
         $bookData = cache()->remember(
             $cacheKey,
@@ -92,22 +92,41 @@ class BookController extends Controller
     //     return View('books.show', ['book' => $book]);
     // }
 
-
-
-    public function show(Book $book)
+    public function show(int $id)
     {
-        $cacheKey = "book:{$book->id}:reviews:v2";
+        $cacheKey = "book:{$id}:reviews:v4";
 
-        $reviewData = cache()->remember(
+        $bookData = cache()->remember(
             $cacheKey,
             3600,
-            fn() => $book->reviews()->latest()->get()->toArray()
+            fn() => Book::with([
+                'reviews' => fn($query) => $query->latest()
+            ])->withAverageRatings()->withReviewsCount()->findOrFail($id)->toArray()
         );
 
-        $book->setRelation('reviews', Review::hydrate($reviewData));
+        $reviews = $bookData['reviews'] ?? [];
+        unset($bookData['reviews']);
+
+        $book = (new Book)->newFromBuilder($bookData);
+        $book->setRelation('reviews', Review::hydrate($reviews));
 
         return view('books.show', ['book' => $book]);
     }
+
+    // public function show(Book $book)
+    // {
+    //     $cacheKey = "book:{$book->id}:reviews:v2";
+
+    //     $reviewData = cache()->remember(
+    //         $cacheKey,
+    //         3600,
+    //         fn() => $book->reviews()->latest()->get()->toArray()
+    //     );
+
+    //     $book->setRelation('reviews', Review::hydrate($reviewData));
+
+    //     return view('books.show', ['book' => $book]);
+    // }
 
     /**
      * Show the form for editing the specified resource.

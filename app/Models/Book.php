@@ -16,6 +16,13 @@ class Book extends Model
         return $this->hasMany(Review::class);
     }
 
+    public function scopeWithReviewsCount(Builder $query, $from = null, $to = null): Builder|QueryBuilder
+    {
+        return $query->withCount([
+            'reviews' => fn(Builder $q) => $this->dateRangeFilter($q, $from, $to)
+
+        ]);
+    }
     public function scopeTitle(Builder $query, string $title): Builder
     {
         return $query->where('title', 'LIKE', "%" . $title . "%");
@@ -23,10 +30,9 @@ class Book extends Model
 
     public function scopePopular(Builder $query, $from = null, $to = null): Builder|QueryBuilder
     {
-        return $query->withCount([
-            'reviews' => fn(Builder $q) => $this->dateRangeFilter($q, $from, $to)
+        return $query->withReviewsCount()
 
-        ])
+
             ->orderBy('reviews_count', 'desc')
 
         ;
@@ -34,12 +40,17 @@ class Book extends Model
 
     }
 
-    public function scopeHighestRated(Builder $query, $from = null, $to = null): Builder|QueryBuilder
+
+    public function scopeWithAverageRatings(Builder $query, $from = null, $to = null): Builder|QueryBuilder
     {
         return $query->withAvg([
             'reviews' => fn(Builder $q) => $this->dateRangeFilter($q, $from, $to)
 
-        ], 'ratings')
+        ], 'ratings');
+    }
+    public function scopeHighestRated(Builder $query, $from = null, $to = null): Builder|QueryBuilder
+    {
+        return $query->withAverageRatings()
             ->orderBy('reviews_avg_ratings', 'desc');
 
 
@@ -49,7 +60,7 @@ class Book extends Model
 
     public function scopeMinReviews(Builder $query, $minReviews): Builder|QueryBuilder
     {
-        return $query->having('reviews_count', '>=', $minReviews);
+        return $query->groupBy('books.id')->having('reviews_count', '>=', $minReviews);
     }
 
 
@@ -100,4 +111,16 @@ class Book extends Model
             ->minReviews(5);
 
     }
+
+
+    protected static function booted()
+    {
+        static::updated(
+            fn(Book $book) => cache()->forget('book:' . $book->id . ':reviews:v4')
+        );
+        static::deleted(
+            fn(Book $book) => cache()->forget('book:' . $book->id . ':reviews:v4')
+        );
+    }
+
 }

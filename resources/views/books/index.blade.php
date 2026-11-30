@@ -46,10 +46,10 @@
                         </div>
                         <div>
                             <div class="book-rating">
-                                {{ number_format($book->reviews_avg_ratings, 1) }}
+                                {{ number_format($book->reviews_avg_ratings ?? $book->reviews_avg_rating ?? 0, 1) }}
                             </div>
                             <div class="book-review-count">
-                                out of {{ $book->reviews_count }} {{ Str::plural('review', $book->reviews_count) }}
+                                out of {{ $book->reviews_count ?? 0 }} {{ Str::plural('review', $book->reviews_count ?? 0) }}
                             </div>
                         </div>
                     </div>
